@@ -103,7 +103,7 @@
                 "ENABLE_UART_RW_BK_REGS": false,
                 "ENABLE_SWD": false,
                 "VERSION_STRING_1": "v0.22",
-                "VERSION_STRING_2": "v7.0.0"
+                "VERSION_STRING_2": "v8.0.0"
             }
         },
         {
@@ -205,8 +205,8 @@
                 "ENABLE_FEAT_F4HWN_FW_ASSETS": false,
                 "ENABLE_FEAT_F4HWN_SET_FNT": false,
                 "ENABLE_FEAT_F4HWN_FULL_WATCH": true,
-                "EDITION_STRING": "UVK1-RxJa",
-                "RXJA_VERSION_STRING": "v3.0.0",
+                "EDITION_STRING": "UVK1-RxJa+",
+                "RXJA_VERSION_STRING": "v4.0.0",
                 "TARGET": "f4hwn.rxja"
             }
         }
