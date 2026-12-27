@@ -38,7 +38,12 @@ void PY25Q16_ReadBuffer(uint32_t Address, void *pBuffer, uint32_t Size)
 {
     spi_reads++;
     for (uint32_t i = 0; i < Size; i++) {
-        long o = (long)(Address + i) - JA_FLASH_BASE;
+        const uint32_t a = Address + i;
+        long o = -1;
+        if (a >= JA_PART1_BASE && a < JA_PART1_BASE + JA_PART1_SIZE)
+            o = a - JA_PART1_BASE;
+        else if (a >= JA_PART2_BASE && a < JA_PART2_BASE + JA_PART2_SIZE)
+            o = a - JA_PART2_BASE + JA_PART1_SIZE;
         ((uint8_t *)pBuffer)[i] = (img && o >= 0 && o < img_len) ? img[o] : 0xFF;
     }
 }

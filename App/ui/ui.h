@@ -34,14 +34,9 @@ enum GUI_DisplayType_t
     DISPLAY_AIRCOPY,
 #endif
 
-#ifdef ENABLE_FEAT_F4HWN_RXTX_LOG
-    DISPLAY_RXTX_LOG,
-#endif
-
 #ifdef ENABLE_RXJA_PRESET
     DISPLAY_PRESET,
 #endif
-
     DISPLAY_N_ELEM,
     DISPLAY_INVALID = 0xFFu
 };

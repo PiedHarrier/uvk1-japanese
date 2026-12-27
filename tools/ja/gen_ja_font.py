@@ -58,8 +58,7 @@ SOURCES = [MAIN_C] + [HERE.parent.parent / 'App' / f for f in (
 MAGIC = b'JF03'             # JA_MAGIC in App/ui/ja.c
 VERSION = 3
 TEXT_MAX = 48               # JA_TEXT_MAX in App/ui/ja.h, incl. NUL
-FLASH_BASE = 0x122000      # JA_FLASH_BASE: inside the overlay-app region 0x102000..0x162000 (see ja.c)
-FLASH_LIMIT = 0x14C000     # voice prompts; 0x0C0000..0x100000 are multiboot config banks
+REGION_SIZE = 0x28000        # JA_FLASH_SIZE in App/ui/ja.h (two SPI parts)
 HALF_FIRST, HALF_LAST = 0xFF61, 0xFF9F  # half-width katakana, 6 px (HALF_WIDTH in ja.c)
 SJIS_LEADS = [*range(0x81, 0x85), *range(0x88, 0xA0), *range(0xE0, 0xEB)]   # SJIS_LEADS in ja.c
 SJIS_TRAILS = [*range(0x40, 0x7F), *range(0x80, 0xFD)]                      # SJIS_TRAILS
@@ -343,13 +342,12 @@ def main():
     else:
         raise SystemExit('presets_ja.tsv is needed: the Shift_JIS table follows the preset table')
 
-    end = FLASH_BASE + len(out)
-    assert end <= FLASH_LIMIT, 'image overflows SPI region: ends at 0x%06X' % end
+    assert len(out) <= REGION_SIZE, 'image too large: %d bytes' % len(out)
     out_path.write_bytes(out)
     write_sjis_js(chars)
     print('glyphs: %d (U+%04X..U+%04X), strings: %d, presets: %d'
           % (len(codes), codes[0], codes[-1], len(pairs), len(presets)))
-    print('%s: %d bytes, SPI 0x%06X..0x%06X' % (out_path.name, len(out), FLASH_BASE, end))
+    print('%s: %d of %d bytes' % (out_path.name, len(out), REGION_SIZE))
 
 
 if __name__ == '__main__':

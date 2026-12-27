@@ -1,118 +1,3 @@
-uvk1-RxJaオーバレイアプリ開放版
-
-オーバレイアプリの開放
-PTTでオーバレイアプリ選択画面へ
-上流とは違いファーム内FMラジオを使える様にした
-オーバレイアプリは送信を伴う物は検証していないので使用しないで下さい
-マルチブートはマップをずらしてるの使用しないで下さいファームウェアの使用は自己責任で本ファームで故障や法律に反しても作者は責任を負いません
-
-
-
-
-
-# UVK1-RxJa: UV-K1 受信専用・日本語化ファームウェア（F4HWN ベース）
-
-> [!NOTE]
-> **AI の利用について**: このリポジトリのうち、F4HWN から変更した部分（受信専用化・日本語化。`App/ui/ja.c`、`tools/ja/` 以下、各所の `ENABLE_RX_ONLY` / `ENABLE_JAPANESE` の変更など）のコードと説明文は、AI（Anthropic の Claude Code）を使って作成しました。仕様・方針・訳語は作者が決めています。元の F4HWN の部分には手を加えておらず、この派生版で AI を使ったのは変更部分だけです。どこが変更部分かはコミット履歴で確認できます。
-
-Quansheng UV-K1 / UV-K5 V3（PY32F071）用の [F4HWN Fusion ファームウェア](https://github.com/armel/uv-k1-k5v3-firmware-custom) をもとにした派生版 UVK1-RxJa（以下 RxJa）です。次の 2 点を加えています。
-
-- **受信専用**: 送信できないようにしてあります（下記）。
-- **日本語表示**: メニュー名・カテゴリ名、メニュー右列の選択肢、起動画面、キーロック・電池切れ・周波数/トーン検索・FM ラジオ・受信ログのメッセージを日本語で表示します（OFF/ON・数字・単位・略語は英語のまま）。チャンネル名にも日本語が使えます（Shift_JIS、全角 5 文字・半角 10 文字まで。v1.1.0 から）。漢字・かな・半角カナのフォントは本体の外付け SPI フラッシュに置くので、本体側の容量はほとんど使いません。
-
-使い方（書き込み方、キー操作、メニュー全項目の説明など）は **[説明書のページ](https://dosei.github.io/uvk1-japanese/)** にまとめています（原稿は [`manual/`](manual/)。前の Wiki から移しました）。ファームの書き込みはブラウザだけでできる [RxJa Tools](https://dosei.github.io/uvk1-japanese/tools/) が簡単です。
-
-ビルドは `RxJa` プリセットです。ほかのプリセット（Fusion など）は元の F4HWN と同じ動きです。
-
-画面に出る名前と版は RxJa 自身のもの（起動画面・本体情報の「UVK1-RxJa v3.0.0」、マルチブートの「UVK1-RxJa MULTIBOOT」、本体情報の QR コードはこのリポジトリと Wiki）で、もとにした F4HWN の版は「F4HWN v7.0.0 ベース」として添えています。パソコンのツールが UART で読む版の文字列は「F4HWN v7.0.0」のままです（UV Studio などがこれを見て動きを変えるため）。
-
-> [!NOTE]
-> 主な機能は、作者の UV-K1 で確かめています（版ごとの確認内容は、リリースの本文と各ページに書いています）。
-> FM ラジオの 50µs への変更（ディエンファシス）は、作者の耳では違いがはっきりとは分かりませんでした。音が気になるときは、[FM ラジオ](https://dosei.github.io/uvk1-japanese/docs/FMラジオ.html)のページを見てください。
-> 
-> 書き込みは自己責任でお願いします。最悪の場合、無線機が起動しなくなります。書き込んだら、まず**校正データのバックアップ**をとってください。
-
-> [!IMPORTANT]
-> 技適のない無線機から電波を出すのは電波法違反です。このファームは送信を止めますが、無線機が技適を取ったことにはなりません。受信だけで使ってください。
-
-## 送信の止め方（`ENABLE_RX_ONLY`）
-
-- 送信状態への切り替えを入口で拒否します（`App/functions.c`）。
-- PTT を押すと「送信禁止」（日本語データを入れる前は「TX DISABLE」）を表示してビープを鳴らし、送信の準備・設定・終了処理を行いません（`App/radio.c` の `RADIO_PrepareTX` / `RADIO_SetTxParameters` / `RADIO_SendEndOfTransmission`）。
-- 無線チップ BK4819 のレジスタ書き込みで、パワーアンプを有効にするビットとバイアスを常に 0 にし、PA 有効化の GPIO も立てません（`App/driver/bk4829.c`）。通常の送信のほか、フォックスハント、追加アプリ、UART からのレジスタ書き込みも最後はここを通るので、どの経路でもここで止まります。
-- 送信用のメニュー（出力、CTCSS/DCS 送信、VOX、ロジャー音、RP STE など）とサイドキーの送信機能を隠しています。
-
-## ビルド済みファイル
-
-自分でビルドしなくても、[Releases](https://github.com/dosei/uvk1-japanese/releases) に最新のビルド済みファイルを置いています。
-
-- `f4hwn.rxja.bin`: ファーム本体
-- `ja_res.bin`: 日本語データ
-
-ファームと日本語データは同じリリースのものを組にして使ってください。ふつうは下の RxJa Tools を使えば、ファイルをダウンロードしなくても両方をまとめて書き込めます。
-
-## ブラウザで書き込む（UVK1-RxJa Tools）
-
-[UVK1-RxJa Tools](https://dosei.github.io/uvk1-japanese/tools/)（以下 RxJa Tools）は、F4HWN の作者による [UV Studio](https://armel.github.io/uvstudio/) をもとに RxJa 用に手を入れたページです（ソースは `web/`、変更点は `web/NOTICE.txt`）。パソコン版の Chrome か Edge で開きます（Web Serial を使うので Firefox と Safari、スマートフォンでは動きません）。
-
-- **ファーム書き込み**: 一覧から RxJa の版を選び、無線機を DFU モード（PTT を押したまま電源を入れる）にして書き込みます。書き終わると、同じ版の日本語データを続けて自動で書き込みます。
-- **日本語データ**: ファームはそのままで、日本語データだけを書き直すページです。訳語を直したときや、自分で作った `ja_res.bin` を入れるときに使います。
-- **メモリーチャンネル**: 本体のチャンネル（1〜1024）を読み込み、表で編集して書き込みます。日本語の名前、CHIRP 互換の CSV、同梱の「日本(関西中心)のよくある周波数」（299 件）に対応しています（→ [説明書](https://dosei.github.io/uvk1-japanese/docs/メモリーチャンネル.html)）。
-- ほかに、ライブビューア、RF ログ、校正データの保存・復元も UV Studio と同じように使えます。
-
-ページには各リリースの `f4hwn.rxja.bin` と `ja_res.bin` が同梱されています（GitHub の Releases のファイルはブラウザから直接読めないため）。`.github/workflows/pages.yml` が `rxja-v` で始まるリリースをすべて取り込み、`SHA256SUMS` で照合してから GitHub Pages に公開します。新しいリリースを公開すると自動で作り直されます。反映されないときは `gh workflow run pages.yml -R dosei/uvk1-japanese` で手動で作り直せます。
-
-## ビルド
-
-Docker がある場合:
-
-```bash
-./compile-firmware.sh RxJa
-```
-
-ARM GCC（arm-none-eabi 13.3 で確認）と CMake を直接使う場合:
-
-```bash
-cmake --preset RxJa
-cmake --build build/RxJa
-```
-
-`build/RxJa/f4hwn.rxja.bin` ができます。自分でビルドしたファームは、RxJa Tools（または元の [UV Studio](https://armel.github.io/uvstudio/#flash)）のファーム書き込みで「ローカルの .bin」を選んで書き込みます。この場合、日本語データは自動では書き込まれないので、RxJa Tools の日本語データのページか下のコマンドで入れてください。
-
-## 日本語データの作成と転送
-
-日本語のフォントと訳語はファームとは別のデータ（`ja_res.bin`、約 153KB）で、外付け SPI フラッシュの 0x122000〜0x14BFFF に書き込みます。ここは F4HWN v7.0.0 では追加アプリ用の枠（64 枠の 17〜37 番目）と重なる場所ですが、RxJa にはアプリの仕組みが無いので、RxJa 自身がここを書き換えることはありません。データを入れるまでは英語で表示されます。訳語を直したいときも、このデータを入れ直すだけで済み、ファームの書き直しは不要です。
-
-> [!CAUTION]
-> 2026-09-27 に試作版（旧 rxja-v0.1.0〜v0.2.1）を公開していましたが、取り下げて v0.1.0 からやり直しました。最初の試作版（2026-09-27 公開の旧 v0.1.0）は日本語データを 0x0C0000 に置いていて、そこは F4HWN のマルチブートの設定バンク 1〜4 でした（`App/driver/mb_flash.h`）。手元に試作版のファイルが残っていたら使わないでください。今の版とはデータの識別子・形式と転送コマンドの番号が違うので、混ぜて使っても転送が拒否されるか英語表示のままになり、0x0C0000 には書き込まれません。
-
-いちばん簡単なのは [RxJa Tools](https://dosei.github.io/uvk1-japanese/tools/)（上記）です。RxJa のファームを書き込むと日本語データも続けて書き込まれます。日本語データだけを入れ直すときは、RxJa Tools の日本語データのページで、同梱の版か自分で作った `ja_res.bin` を選び、RxJa ファームで起動した状態でポートを選ぶと、書き込みと照合をします。
-
-コマンドラインで書く場合:
-
-```bash
-python3 tools/ja/gen_ja_font.py                # tools/ja/ja_res.bin を作る（標準ライブラリのみ。Releases の ja_res.bin を使うなら不要）
-pip install pyserial
-python3 tools/ja/upload.py /dev/ttyUSB0        # Windows なら COM3 など。RxJa ファームで起動した状態で
-python3 tools/ja/upload.py COM3 ja_res.bin     # ダウンロードした ja_res.bin を指定する場合
-```
-
-- 訳語は `tools/ja/strings_ja.tsv` です（英語の元の文字列<TAB>日本語）。左の列（メニュー名）は 48px、右の列（値）は 78px など、画面ごとの幅を `@width` で決めてあり、全角 1 文字 12px、半角英数 7px、半角カナ 6px です。はみ出す訳は `gen_ja_font.py` がエラーにします。
-- 右の列の値は、OFF/ON・数字・単位・略語（FM/AM など）は英語のまま残し、言葉だけを訳しています。改行は `\n` と書き、同じ英語をメニューごとに訳し分けるときは `メニュー名|値` をキーにします。
-- 転送は本体の UART コマンド（0x0744 書き込み / 0x0746 読み出し）で行い、最後に読み戻して照合します。先頭の識別子を最後に書くので、途中で切れても壊れたデータは使われず、英語表示に戻るだけです。
-- `tools/ja/sim/` は表示をパソコン上で確かめるためのシミュレータです。
-
-## まだできていないこと
-
-- 本体のキーでのチャンネル名の日本語入力（日本語の名前は RxJa Tools の「メモリーチャンネル」で付けます）
-- SDR で、実機から電波が出ていないことを測って確かめること
-
-## ライセンスと出典
-
-元のファームと同じく Apache License 2.0 です（`LICENSE`、`NOTICE`）。フォントは東雲フォント（12x12 は efont-unicode-bdf 経由、6x12 半角カナは shnm6x12r）で、どちらもパブリックドメインです。F4HWN からの変更は、このリポジトリのコミット履歴のとおりです。
-
----
-
 # Stats
 
 ![Alt](https://repobeats.axiom.co/api/embed/ecdd86aa536b716f088339a0c5ee734558f78c28.svg "Repobeats analytics image")
@@ -157,7 +42,7 @@ Anyway, have fun.
 
 # Donations
 
-Special thanks to Jean-Cyrille F6IWW (3 times), Fabrice 14RC123, Olivier 14RC206, Frédéric F4ESO, Stéphane F5LGW (2 times), Jorge Ornelas (4 times), Laurent F4AXK, Christophe Morel, Clayton W0LED, Pierre Antoine F6FWB, Jean-Claude 14FRS3306, Thierry F4GVO, Eric F1NOU, PricelessToolkit, Ady M6NYJ, Tom McGovern (4 times), Joseph Roth, Pierre-Yves Colin, Frank DJ7FG, Marcel Testaz, Brian Frobisher, Paolo Bussola, Dirk DL8DF, Levente Szőke (2 times), Bernard-Michel Herrera, Jérôme Saintespes, Paul Davies, RS (3 times), Johan F4WAT, Robert Wörle, Rafael Sundorf, Paul Harker, Peter Fintl, Pascal F4ICR (2 times), Mike DL2MF (3 times), Eric KI1C / F4WFS (3 times), Phil G0ELM, Jérôme Lambert, Eliot Vedel, Alfonso EA7KDF, Jean-François F1EVM, Robert DC1RDB (2 times), Ian KE2CHJ, Daryl VK3AWA, Roberto Brunelli, Robert Boardman, Stephen Oliver, Nicolas F4INE, William Bruno, Daniel OK2VLK, Tayler Chew, Peter DL7RFP, Philippe Kopp, Rune LA6YMA, Jeremy Luna, Steef Wagenaar (2 times), Zhuo BG7SGA, Jamie M0JLB, Antoine LIBERT, Vince K0DKR, Julia DF7JA, Ken 2E0UMK, Victor TI2SYS, Tobi DG9LAY, Deaglan K4DFQ, Catherine PALMER, Brian WA6JFK, Stéphane Hintzy, Roger F1HCN, Marcin Kusaj, Flavio Cottarelli, Bob N1MLZ, Carlos EA1IJ, Brian M7YLF, Giuseppe IT9LLH, 邓 月, Jon M1JRH, Antonios Chouchoumis, Cédric Thomas, Justin White, Gordon Campbell, Per Georg Fostad, Edward Phillips, Peter Kintscher, Jerome Lambert, Andy G0FTD, Yannig F4IUJ, Alessandro IW6OTU and Frederick Volk for their [donations](https://www.paypal.com/paypalme/F4HWN). That’s so kind of them. Thanks so much 🙏🏻
+Special thanks to Jean-Cyrille F6IWW (3 times), Fabrice 14RC123, Olivier 14RC206, Frédéric F4ESO, Stéphane F5LGW (2 times), Jorge Ornelas (4 times), Laurent F4AXK, Christophe Morel, Clayton W0LED, Pierre Antoine F6FWB, Jean-Claude 14FRS3306, Thierry F4GVO, Eric F1NOU, PricelessToolkit, Ady M6NYJ, Tom McGovern (4 times), Joseph Roth, Pierre-Yves Colin, Frank DJ7FG, Marcel Testaz, Brian Frobisher, Paolo Bussola, Dirk DL8DF, Levente Szőke (2 times), Bernard-Michel Herrera, Jérôme Saintespes, Paul Davies, RS (3 times), Johan F4WAT, Robert Wörle, Rafael Sundorf, Paul Harker, Peter Fintl, Pascal F4ICR (2 times), Mike DL2MF (3 times), Eric KI1C / F4WFS (3 times), Phil G0ELM, Jérôme Lambert, Eliot Vedel, Alfonso EA7KDF, Jean-François F1EVM, Robert DC1RDB (2 times), Ian KE2CHJ, Daryl VK3AWA, Roberto Brunelli, Robert Boardman, Stephen Oliver, Nicolas F4INE, William Bruno, Daniel OK2VLK, Tayler Chew, Peter DL7RFP, Philippe Kopp, Rune LA6YMA, Jeremy Luna, Steef Wagenaar (2 times), Zhuo BG7SGA, Jamie M0JLB, Antoine LIBERT, Vince K0DKR, Julia DF7JA, Ken 2E0UMK, Victor TI2SYS, Tobi DG9LAY, Deaglan K4DFQ, Catherine PALMER, Brian WA6JFK, Stéphane Hintzy, Roger F1HCN, Marcin Kusaj, Flavio Cottarelli, Bob N1MLZ, Carlos EA1IJ, Brian M7YLF, Giuseppe IT9LLH, 邓 月, Jon M1JRH, Antonios Chouchoumis, Cédric Thomas, Justin White, Gordon Campbell (2 times), Per Georg Fostad (2 times), Edward Phillips, Peter Kintscher, Jerome Lambert, Andy G0FTD (2 times), Yannig F4IUJ, Alessandro IW6OTU, Frederick Volk, Michał Rutkowski, Jose Fernandez, James Brough and Stephane Hintzy for their [donations](https://www.paypal.com/paypalme/F4HWN). That’s so kind of them. Thanks so much 🙏🏻
 
 ## Table of Contents
 
@@ -181,16 +66,18 @@ for everyday use and is the base inherited by the specialized editions. It inclu
 - broadcast FM radio and VOX,
 - [UV Studio](https://armel.github.io/uvstudio/) with integrated K5Viewer screen mirroring, screenshots and remote keyboard control,
 - advanced RX audio profiles and Audio Scope,
-- automatic RX/TX activity logging with RF Log,
+- RX/TX activity logging (`RfLog`), shown by the RF Log app,
 - Full Watch across VFO A, VFO B and up to two priority channels,
 - Multiboot with one protected Main backup and four user firmware slots,
+- full external-Flash backup, restore and factory reset with UV Studio (the
+  calibration sector is never erased or written),
 - independent Multiconfig banks, switchable at runtime through `SetCfg`.
 
 Fusion also includes the overlay-apps platform: applications are loaded from
-external Flash and run in a 4 KiB RAM overlay. The additional presets are:
-
-- **Service**, which adds AirCopy, BEAM and external-Flash service operations.
-- **Custom**, a manually configured build based directly on the hidden technical default.
+external Flash and run in a 4 KiB RAM overlay. AirCopy is now one of those apps,
+so its UI and transfer protocol consume no permanent firmware space. **Custom**
+remains available as a manually configured build based directly on the hidden
+technical default.
 
 ### Multiboot and Multiconfig
 
@@ -222,6 +109,14 @@ redefine the default configuration bank of a firmware slot: selecting a
 firmware through Multiboot always restores the natural association between the
 selected slot and its bank (`Main` to `CFG M`, or slot `N` to `CFG N`). Select
 another bank with `SetCfg` again after switching firmware if required.
+
+The optional `CpyCfg` menu (`-DENABLE_FEAT_F4HWN_CPY_CFG=ON`, off in the
+release builds), just after `SetCfg`, copies the active bank onto another one:
+`M TO C2` copies `CFG M` onto `CFG 2`, and only the other banks are offered.
+After the same confirmation, a gauge under the choice follows the copy, which
+is then checked by CRC, and the menu stays on `CpyCfg`. The active bank stays
+selected; the copy replaces everything the destination held. As with `SetCfg`,
+a bank is only useful to a firmware whose configuration layout it matches.
 
 ### Full Watch
 
@@ -260,42 +155,63 @@ app at the next power-on, with the settings the app had saved, as if launched
 from the Apps menu: `EXIT` then comes back to the menu. A setting reaches the
 flash at most 2 seconds after its key, so one changed just before switching
 off can be lost. Each run of an app has room for at least 25 of these saves
-(4 in APRS Edit and CW Mem Edit, which write the large settings of another
+(4 in APRS EDIT and CW Mem Edit, which write the large settings of another
 app); past that, the run's later changes are kept only when
 leaving with `EXIT`, and switching off resumes on the last one saved. To start on the
 main screen instead, hold `EXIT` while switching the radio on. A newly flashed
 firmware always starts on the main screen, so that UV Studio can write its
 assets.
 
-Fusion can store up to 64 applications from the current collection of 44 in
-external Flash. Each app is loaded into a dedicated 4 KiB RAM overlay only
-while it is running, while larger read-only assets such as text, fonts, bitmaps
-and lookup tables remain in external Flash.
+Fusion stores applications from the current collection of 51 in a 768 KiB pool
+of external Flash, in pages of 4 KiB: each app takes a header page (with its
+first assets) and as many pages as its code, its further assets and its record
+log need, up to 96 apps, with no fixed slot size and nothing to defragment.
+Each app is loaded into a dedicated 4 KiB RAM overlay only while it is running,
+while larger read-only assets such as text, fonts, bitmaps and lookup tables
+remain in external Flash. A paged app (Spectrum, Sonde, APRS, Bad Apple)
+keeps more code or data in its pages and loads it part by part.
 
 The current app collection includes:
 
-- radio tools: Broadcast FM, Fox Hunt, Beacon, Beam, Signal Finder, Spectrum3D
-  and ToneCall,
-- digital and signal apps: ACARS RX, AIS RX, ATIS RX, ATIS DSC RX, APRS RX,
-  APRS TX, APRS Edit, APRS DIGI, KISS TNC, CW Decode, CW Keyer, CW Mem,
-  CW Mem Edit, CW Trainer, CW USB, SSTV, POCSAG RX, Sonde M10, Sonde M20, Sonde RS41, GeoNav, EPIRB 406 and Scan 406,
-- tools and diagnostics: ChannelBook, AF Scope, AF Spectro, QR Map, Resistor,
-  System Info and Flash Map,
-- games and demos: Breakout, Cube3D, Hell Maze, Minesweeper, Plasma, Rapid Roll,
-  Snake, Sokoban, Space Impact and Tetris.
+- radio tools: Broadcast FM, Fox Hunt, Beacon, Beam, Signal Finder, PMR446,
+  Spectrum, Spectrum3D and ToneCall,
+- digital and signal apps: ACARS RX, AIS RX, ATIS RX, DSC RX, APRS (RX, TX,
+  messages, station editor and DIGI in one paged app), KISS TNC, CW Decode,
+  CW Keyer, CW Mem, CW Mem Edit, CW Trainer, CW USB, SSTV,
+  POCSAG RX, Sonde (M10, M20, MRZ and RS41 in one paged app), Sonde M10,
+  Sonde M20, Sonde MRZ, Sonde RS41, GeoNav, EPIRB 406 and Scan 406,
+- tools and diagnostics: AirCopy, ChannelBook, AF Scope, AF Spectro, QR Map, Resistor,
+  RF Log (the RX/TX log, below), System Info and Flash Map,
+- games and demos: Bad Apple (the whole film, in one paged app), Breakout,
+  Cube3D, Hell Maze, Minesweeper, Plasma, Rapid Roll, Snake, Sokoban, Space Impact and Tetris.
 
-APRS RX receives AX.25 UI frames using Bell 202 AFSK at 1200 baud, displays
-common position formats and Mic-E data, and keeps a five-frame history. APRS TX
-uses an editable callsign (with boot-message fallback) and transmits a position beacon; its companion
-APRS Edit app edits the callsign, SSID, digipeater path, position, symbol and
-89-character comment.
+The APRS app gathers the former APRS RX, APRS TX, APRS Edit and APRS DIGI apps
+in one paged app (`App/apps/aprs/README.md`). Its RX screen receives AX.25 UI
+frames using Bell 202 AFSK at 1200 baud, displays common position formats and
+Mic-E data, and browses the firmware's APRS log (below). TX transmits a
+position beacon with the `MyCall` callsign, MSG sends an APRS message and waits
+for its acknowledgement, and EDIT edits the callsign, SSID, digipeater path,
+position, symbol and 89-character comment.
 GeoNav reuses that APRS position as the home QTH and shows the bearing and
 distance to a position handed off by the RS41, M10 or M20 radiosonde app.
-APRS DIGI is a deliberately limited `WIDE1-1` fill-in digipeater with
-path-independent duplicate suppression and channel-busy protection.
+DIGI, opened with a long `SIDE2` press (`V/M` on the UV-K10 Pro) inside the APRS app, is a
+deliberately limited `WIDE1-1` fill-in digipeater with path-independent
+duplicate suppression and channel-busy protection.
 KISS TNC makes the radio the TNC of APRSdroid (or any KISS client) over the
 USB-C cable: the phone runs the APRS application, the radio demodulates and
 transmits.
+
+Fusion decodes APRS in the firmware itself, on the current VFO, and keeps every
+frame in an APRS log in the external flash (8 KiB, 40 to 80 frames of the usual
+100 bytes, the oldest dropped first), which survives a switch-off. Turn `AprsRx`
+on in the Radio menu to decode in the background from power-on, while the radio
+is used normally; it is off by default because listening keeps the radio out of
+power save. The RX screen of the APRS app shows the log and keeps decoding
+while it is open, `AprsRx` on or off; the `APRS` side-key action opens it. The
+frames received since the RX screen was last open and still in the log show as a
+count (up to 99) in the status bar, in the slot of the key-lock, F, mute and
+light icons while none of them is shown; opening the RX screen clears it. Background decoding pauses while
+another overlay app runs.
 
 ChannelBook is a visual browser for the active Multiconfig memory bank. It groups
 channels by scan list, alphanumeric directory (`0-9`, `ABC` ... `WXYZ`, plus
@@ -318,8 +234,8 @@ the spectrum and a sonogram, the two main peaks and the level difference
 between two tones (DTMF, FSK, Bell 202...). Both work in FM, AM and USB.
 
 > [!IMPORTANT]
-> Overlay apps, including APRS RX, APRS TX and APRS DIGI, are experimental parts of
-> Fusion. Use the app files supplied with the same firmware release so their ABI
+> Overlay apps, including APRS with its RX, TX and DIGI modes, are experimental
+> parts of Fusion. Use the app files supplied with the same firmware release so their ABI
 > and required capabilities match the installed firmware.
 
 To write your own app and share it through UV Studio's Community tab, see
@@ -352,6 +268,8 @@ To write your own app and share it through UV Studio's Community tab, see
 
 ### Spectrum analyzer
 
+- In Fusion, the analyzer is the Spectrum overlay app (paged):
+  install it from UV Studio, and `F+5` opens it.
 - Channel names displayed in the spectrum view.
 - Persistent spectrum settings.
 - Faster and smoother spectrum rendering.
@@ -454,17 +372,29 @@ To write your own app and share it through UV Studio's Community tab, see
 
 ### RF Log
 
-- Automatic logging of RX and TX activity when RF Log is enabled.
-- Logs stored in the radio's external Flash memory.
+- Automatic logging of RX and TX activity while `RfLog` (Radio menu) is `ON`;
+  it is `OFF` by default.
+- Logs stored in the radio's external Flash memory (1024 entries, the oldest
+  overwritten first; the 512 newest RX/TX rows are shown).
 - Recorded information includes:
   - RX or TX direction,
   - frequency and channel,
   - channel name,
   - activity duration,
-  - S-meter level,
-  - battery voltage.
-- On-radio history with RX/TX filtering and detailed views.
-- Live RF Log dashboard and history access through UV Studio.
+  - S-meter level (RX) or power level (TX),
+  - lowest battery voltage.
+- On-radio history in the RF Log overlay app, which the `RF LOG` action opens
+  (`N/A` while the app is not installed): `UP` /
+  `DOWN` scroll, `F` then `UP` / `DOWN` jump to the first / last row, `*`
+  switches the detail (duration, S-meter or power, battery voltage), `MENU`
+  filters ALL / RX / TX, and two long `MENU` presses clear the log. The app
+  shows the log and can clear it with `RfLog` on or off; `OFF` in its status
+  bar says nothing new is logged.
+- Live RF Log dashboard and history access through UV Studio, which also needs
+  `RfLog` on.
+- Since this version, assigning `RF LOG` to a key no longer turns logging on:
+  turn `RfLog` on instead. The firmware has no RF Log screen of its own any
+  more.
 
 ### Connectivity and data transfer
 
@@ -476,38 +406,56 @@ To write your own app and share it through UV Studio's Community tab, see
 - Firmware flashing, calibration backup and restore, and boot-logo management from the same interface.
 - BEAM transfer of complete channel settings between compatible radios.
 
-#### AirCopy (Service edition)
+#### AirCopy overlay app
 
-AirCopy can transfer one 128-channel bank, the radio settings, or all memory
-banks and settings in one operation. Version 6.1 adds a stop-and-wait protocol
-with acknowledgements in both directions:
+AirCopy runs as a Fusion overlay rather than as a resident boot mode. Its
+screen follows the other overlay apps: a compact `AIRCOPY` capsule and the
+battery percentage remain in the status line. `RX`/`TX` and `AIR`/`LINK`
+capsules sit above the bottom-left range capsule; the fixed AirCopy frequency
+or `UART 460800` is right-aligned opposite it in Beacon's small font.
 
-- the receiver acknowledges CRC32 comparison frames and every stored data frame,
-- a missing acknowledgement automatically triggers a retry, up to three times,
-- invalid, out-of-sequence or mismatched selections are rejected instead of
-  being applied silently,
-- the progress screen reports retries or receive errors and distinguishes
-  blocks that were already identical from blocks that were copied.
+Press `1` to switch between RX and TX and `2` to switch between AIR and
+K-PLUG. Choose one 128-channel bank, `Settings` or `All Mem+Set` with the
+navigation direction supplied by `SetNav`; LINK additionally includes the
+complete 2 MiB external Flash. Then press `MENU` to open and start the selected
+RX or TX transfer screen. Normal transfers preserve the receiving radio's
+battery calibration. AIR uses the former Service AirCopy channel,
+`434.50000 MHz`, in narrow bandwidth and forces every transmission to `LOW1`
+QRP power; the user's selected VFO is restored unchanged afterwards.
 
-Before sending data, the two radios compare CRC32 values in groups of up to 24
-blocks. The receiver returns a difference bitmap, so only blocks whose contents
-differ are transmitted. Each radio data frame can carry up to three consecutive
-64-byte blocks, approximately doubling over-the-air throughput compared with
-the previous one-block framing.
+The transfer gauge keeps the Service AirCopy visual convention: empty for the
+remaining range, hatched for blocks already common to both radios and solid for
+blocks actually copied. A centred state capsule sits above the percentage; an
+`ER` or `RT` capsule appears only after the first receive error or retry. The
+lower capsules keep the role, link and selected range visible.
 
-Transfer also supports direct radio-to-radio cable cloning over UART at 460800
-baud. Press `*` in AirCopy to switch between `AIR COPY` and `CABLE COPY`; use
-`UP` and `DOWN` to select a memory bank, `Settings` or `All (Mem+Set)`, then
-`MENU` on the sender and `EXIT` on the receiver.
+The transfer reuses the proven Service protocol shape: a HASH frame compares
+24 blocks at once, an eight-word ACK returns the difference bitmap, and a DATA
+frame carries up to three adjacent 64-byte blocks. Both radios therefore show
+the same common/copied map while identical data never crosses the link. The
+full-Flash mode applies the same grouped HASH exchange to complete sectors.
 
-Cable mode additionally provides `Flash 2M`, which clones the complete 2 MiB
-external Flash. Sectors are compared by CRC32 and only different sectors are
-written. The device-specific calibration sector is never copied or erased, and
-the receiving radio must be restarted after a successful Flash clone.
+Because an overlay occupies the driver's normal 4 KiB sector-cache RAM,
+normal RX uses AirCopy's reserved external transaction sector instead. It
+builds each destination-sector image progressively, commits it with one erase
+after the last relevant DATA frame, and sends that frame's ACK only after
+read-back verification.
+
+K-PLUG uses a direct radio-to-radio 3.3 V UART link at 460800 baud. It also
+offers a physical clone of the complete 2 MiB external Flash. The receiver's
+RF calibration, AirCopy transaction workspace and the pages occupied by the
+running AirCopy app are never overwritten. Both radios must run the same
+firmware build and AirCopy app version. After a successful full clone, the
+first press on `EXIT` restarts the receiver so the copied persistent state is
+loaded; after a normal success or failure it returns to the option screen.
+
+Every frame is CRC-protected and acknowledged. A missing acknowledgement is
+retried up to three times, duplicate frames are acknowledged without being
+written twice, and out-of-sequence frames are ignored.
 
 > [!IMPORTANT]
-> The new AirCopy wire format is not compatible with earlier versions. Both
-> radios must run the same firmware version.
+> The overlay AirCopy wire format is not compatible with the former resident
+> implementation. Both radios must use the same AirCopy app version.
 
 ### Settings and controls
 
@@ -551,10 +499,11 @@ the receiving radio must be restarted after a successful Flash clone.
   - maximum power,
   - offset removal,
   - BEAM,
-  - RF Log,
+  - RF Log (launches the RF Log overlay app),
   - Fox Hunt,
   - Beacon,
-  - ToneCall (launches the ToneCall overlay app).
+  - ToneCall (launches the ToneCall overlay app),
+  - APRS (Fusion: opens the APRS overlay app on APRS RX, the APRS log).
 
 ### Reliability and optimization
 
@@ -638,7 +587,7 @@ The script `compile-firmware.sh`:
 1. Builds the Docker image (`uvk1-uvk5v3`) if it does not already exist.
 2. Configures the selected preset with `cmake --fresh`.
 3. Builds the firmware and outputs matching `.elf`, `.bin` and `.hex` files.
-4. Displays Flash and RAM usage; `All` keeps the individual build logs quiet.
+4. Displays Flash and RAM usage.
 
 ### Usage
 
@@ -650,15 +599,13 @@ The default preset is **Fusion**. Available presets are:
 
 - **Custom**
 - **Fusion**
-- **Service**
-- **All** (Fusion and Service)
+- **All** (all release presets; currently Fusion)
 
 Examples:
 
 ```bash
 ./compile-firmware.sh
 ./compile-firmware.sh Fusion
-./compile-firmware.sh Service
 ./compile-firmware.sh All
 ```
 
@@ -670,7 +617,6 @@ These are forwarded directly to `cmake --preset` inside the container.
 Examples:
 
 ```bash
-./compile-firmware.sh Service -DENABLE_VOX=OFF
 ./compile-firmware.sh Fusion -DENABLE_FEAT_F4HWN_GAME=ON
 ./compile-firmware.sh Fusion -DSQL_TONE=600
 ```

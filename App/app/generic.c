@@ -25,6 +25,9 @@
 #endif
 
 #include "app/generic.h"
+#ifdef ENABLE_RX_ONLY
+    #include "app/action.h"
+#endif
 #include "app/menu.h"
 #include "app/scanner.h"
 #include "audio.h"
@@ -140,6 +143,20 @@ void GENERIC_Key_PTT(bool bKeyPressed)
 #endif
         gRequestDisplayScreen = DISPLAY_FM;
         goto cancel_tx;
+    }
+#endif
+
+#ifdef ENABLE_RX_ONLY
+    // Receive only: on the main screen PTT is the monitor key (squelch open,
+    // press again to close), not with the keypad locked
+    if (gScreenToDisplay == DISPLAY_MAIN && !gEeprom.KEY_LOCK) {
+        ACTION_Monitor();
+#ifdef ENABLE_FEAT_F4HWN
+        // one-push PTT: the release ends this press, so the next one toggles too
+        if (gSetting_set_ptt_session)
+            gPttOnePushCounter = 3;
+#endif
+        return;
     }
 #endif
 

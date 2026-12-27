@@ -31,13 +31,12 @@
 #define SJIS_TRAILS     188u    // 0x40..0x7E, 0x80..0xFC
 #define SJIS_LEADS      39u     // 0x81..0x84, 0x88..0x9F, 0xE0..0xEA (JIS X 0208 rows)
 
-// RxJa reserves the first 16 overlay slots (0x102000-0x121FFF) for apps.
-// Japanese resources start immediately after them at 0x122000. Keep the slot
-// count in app_overlay.h at 16: no app install/erase may reach the Japanese image.
-_Static_assert(APP_REGION_BASE < JA_FLASH_BASE && APP_SLOT_BASE(APP_SLOT_COUNT) == JA_FLASH_BASE,
-               "overlay app region must end exactly where the Japanese data starts");
-_Static_assert(JA_FLASH_BASE + JA_FLASH_SIZE <= 0x14C000u,
-               "Japanese resource region runs into the voice prompts");
+_Static_assert(JA_PART2_BASE >= APP_POOL_LOW_BASE + APP_POOL_LOW_PAGES * APP_SECTOR_SIZE &&
+               JA_PART2_BASE + JA_PART2_SIZE <= APP_POOL_HIGH_BASE - APP_APRS_LOG_SIZE,
+               "Japanese data part 2 must stay in the free gap");
+_Static_assert(JA_PART1_BASE >= APP_POOL_HIGH_TOP &&
+               JA_PART1_BASE + JA_PART1_SIZE <= 0x200000u,
+               "Japanese data part 1 must stay above the app pool and assets");
 // The ASCII fallback above unpacks the small font itself, see Print().
 _Static_assert(ASCII_WIDTH == FONT_SMALL_WIDTH + 1u, "small font width changed upstream");
 
@@ -52,12 +51,41 @@ static uint16_t gJaPresetSize;      // record size in the image
 static uint32_t gJaSjisOff;         // Shift_JIS -> glyph table, 0 = none
 #endif
 
+void UI_JaRead(uint32_t offset, void *pData, uint32_t len)
+{
+    uint8_t *p = pData;
+    if (offset < JA_PART1_SIZE)
+    {
+        const uint32_t n = (len < JA_PART1_SIZE - offset) ? len : JA_PART1_SIZE - offset;
+        PY25Q16_ReadBuffer(JA_PART1_BASE + offset, p, n);
+        offset += n;
+        p      += n;
+        len    -= n;
+    }
+    if (len)
+        PY25Q16_ReadBuffer(JA_PART2_BASE + offset - JA_PART1_SIZE, p, len);
+}
+
+void UI_JaWrite(uint32_t offset, const uint8_t *pData, uint32_t len)
+{
+    if (offset < JA_PART1_SIZE)
+    {
+        const uint32_t n = (len < JA_PART1_SIZE - offset) ? len : JA_PART1_SIZE - offset;
+        PY25Q16_WriteBuffer(JA_PART1_BASE + offset, pData, n, true);
+        offset += n;
+        pData  += n;
+        len    -= n;
+    }
+    if (len)
+        PY25Q16_WriteBuffer(JA_PART2_BASE + offset - JA_PART1_SIZE, pData, len, true);
+}
+
 bool UI_JaReady(void)
 {
     if (gJaCount == 0xFFFF)
     {
         uint8_t hdr[JA_HDR_SIZE];
-        PY25Q16_ReadBuffer(JA_FLASH_BASE, hdr, sizeof(hdr));
+        UI_JaRead(0, hdr, sizeof(hdr));
         const uint16_t version = hdr[6] | (hdr[7] << 8);
         gJaCount = (memcmp(hdr, JA_MAGIC, 4) == 0 && version == JA_VERSION)
                  ? (uint16_t)(hdr[4] | (hdr[5] << 8)) : 0;
@@ -76,7 +104,7 @@ bool UI_JaReady(void)
             uint16_t n[2] = {0, 0};     // count, pad (= preset table offset / 4)
             memcpy(&gJaTextOff, hdr + 8, 4);
             if (gJaTextOff && gJaTextOff < JA_FLASH_SIZE)
-                PY25Q16_ReadBuffer(JA_FLASH_BASE + gJaTextOff, n, sizeof(n));
+                UI_JaRead(gJaTextOff, n, sizeof(n));
             gJaTextCount = (n[0] == 0xFFFF) ? 0 : n[0];
 #ifdef ENABLE_RXJA_PRESET
             if (gJaTextCount && n[1] && n[1] != 0xFFFF)
@@ -85,7 +113,7 @@ bool UI_JaReady(void)
                 uint16_t       p[2];
                 if (off + sizeof(p) <= JA_FLASH_SIZE)
                 {
-                    PY25Q16_ReadBuffer(JA_FLASH_BASE + off, p, sizeof(p));
+                    UI_JaRead(off, p, sizeof(p));
                     if (p[0] != 0xFFFF && p[1] >= sizeof(JA_Preset_t) &&
                         off + sizeof(p) + (uint32_t)p[0] * p[1] <= JA_FLASH_SIZE)
                     {
@@ -103,7 +131,7 @@ bool UI_JaReady(void)
                 uint8_t        h[SJIS_HDR_SIZE];
                 if (off + SJIS_HDR_SIZE + SJIS_LEADS * SJIS_TRAILS * 2u <= JA_FLASH_SIZE)
                 {
-                    PY25Q16_ReadBuffer(JA_FLASH_BASE + off, h, sizeof(h));
+                    UI_JaRead(off, h, sizeof(h));
                     if (memcmp(h, SJIS_MAGIC, 4) == 0 && (h[4] | (h[5] << 8)) == SJIS_LEADS * SJIS_TRAILS)
                         gJaSjisOff = off;
                 }
@@ -143,7 +171,7 @@ const char *UI_JaText(const char *pEnglish)
         return pEnglish;
 
     // table: u16 count, u16 pad, u32 hash[count] ascending, u16 offset[count], strings
-    const uint32_t hashes = JA_FLASH_BASE + gJaTextOff + 4u;
+    const uint32_t hashes = gJaTextOff + 4u;
     const uint32_t key    = Hash(pEnglish);
     uint16_t       lo     = 0;
     uint16_t       hi     = gJaTextCount;
@@ -152,12 +180,12 @@ const char *UI_JaText(const char *pEnglish)
     {
         const uint16_t mid = (lo + hi) / 2;
         uint32_t       v;
-        PY25Q16_ReadBuffer(hashes + mid * 4u, &v, 4);
+        UI_JaRead(hashes + mid * 4u, &v, 4);
         if (v == key)
         {
             uint16_t off;
-            PY25Q16_ReadBuffer(hashes + gJaTextCount * 4u + mid * 2u, &off, 2);
-            PY25Q16_ReadBuffer(hashes + gJaTextCount * 6u + off, gJaText, sizeof(gJaText) - 1);
+            UI_JaRead(hashes + gJaTextCount * 4u + mid * 2u, &off, 2);
+            UI_JaRead(hashes + gJaTextCount * 6u + off, gJaText, sizeof(gJaText) - 1);
             gJaText[sizeof(gJaText) - 1] = '\0';
             return gJaText;
         }
@@ -243,7 +271,7 @@ static uint16_t NextSjis(const char **pp, int16_t *pGlyph)
     {
         const uint16_t trail = t - 0x40 - (t > 0x7F);
         uint16_t       v;
-        PY25Q16_ReadBuffer(JA_FLASH_BASE + gJaSjisOff + SJIS_HDR_SIZE + (lead * SJIS_TRAILS + trail) * 2u, &v, 2);
+        UI_JaRead(gJaSjisOff + SJIS_HDR_SIZE + (lead * SJIS_TRAILS + trail) * 2u, &v, 2);
         if (v < gJaCount)
             *pGlyph = (int16_t)v;
     }
@@ -275,7 +303,7 @@ static int16_t FindGlyph(uint16_t cp)
     {
         const uint16_t mid = (lo + hi) / 2;
         uint16_t       v;
-        PY25Q16_ReadBuffer(JA_FLASH_BASE + JA_HDR_SIZE + mid * 2u, &v, 2);
+        UI_JaRead(JA_HDR_SIZE + mid * 2u, &v, 2);
         if (v == cp)
             return (int16_t)mid;
         if (v < cp)
@@ -362,7 +390,7 @@ static uint8_t Print(const char *pString, uint8_t Start, uint8_t End, uint8_t y,
             if (idx >= 0)
             {
                 uint8_t g[JA_GLYPH_BYTES];
-                PY25Q16_ReadBuffer(JA_FLASH_BASE + JA_HDR_SIZE + gJaCount * 2u + idx * JA_GLYPH_BYTES,
+                UI_JaRead(JA_HDR_SIZE + gJaCount * 2u + idx * JA_GLYPH_BYTES,
                                    g, sizeof(g));
                 for (uint8_t i = 0; i < w; i++)
                 {
@@ -475,7 +503,7 @@ bool UI_JaPreset(uint16_t index, JA_Preset_t *pPreset)
 {
     if (index >= UI_JaPresetCount())
         return false;
-    PY25Q16_ReadBuffer(JA_FLASH_BASE + gJaPresetOff + 4u + (uint32_t)index * gJaPresetSize,
+    UI_JaRead(gJaPresetOff + 4u + (uint32_t)index * gJaPresetSize,
                        pPreset, sizeof(*pPreset));
     pPreset->name[JA_PRESET_NAME - 1] = '\0';
     return true;

@@ -20,10 +20,6 @@
 
 #include "app/action.h"
 
-#if defined(ENABLE_RX_ONLY) && defined(ENABLE_FEAT_F4HWN_OVERLAY_APPS)
-    #include "apps/app_menu.h"
-#endif
-
 #ifdef ENABLE_AIRCOPY
     #include "app/aircopy.h"
 #endif
@@ -31,6 +27,7 @@
     #include "app/beam.h"
 #endif
 #include "app/app.h"
+#include "app/aprs.h"
 #include "app/chFrScanner.h"
 #include "app/dtmf.h"
 #ifdef ENABLE_FLASHLIGHT
@@ -132,10 +129,6 @@ void (*const ProcessKeysFunctions[])(KEY_Code_t Key, bool bKeyPressed, bool bKey
 
 #ifdef ENABLE_AIRCOPY
     [DISPLAY_AIRCOPY] = &AIRCOPY_ProcessKeys,
-#endif
-
-#ifdef ENABLE_FEAT_F4HWN_RXTX_LOG
-    [DISPLAY_RXTX_LOG] = &RXTX_LOG_ProcessKeys,
 #endif
 
 #ifdef ENABLE_RXJA_PRESET
@@ -1609,6 +1602,9 @@ void APP_Update(void)
             || gScanStateDir != SCAN_OFF
             || gCssBackgroundScan
             || gScreenToDisplay != DISPLAY_MAIN
+#ifdef ENABLE_FEAT_F4HWN_APRS
+            || gAprsRxActive      // power save calls BK4819_Sleep() which kills APRS RX
+#endif
 #ifdef ENABLE_FMRADIO_EMBEDDED
             || gFmRadioMode
 #endif
@@ -1880,9 +1876,6 @@ void APP_TimeSlice10ms(void)
 
     SETTINGS_SaveVfoIndicesFlush();
 
-#ifdef ENABLE_FEAT_F4HWN_RXTX_LOG
-    RXTX_LOG_Task10ms();
-#endif
 
     BACKLIGHT_Update();
 
@@ -2644,21 +2637,6 @@ static void ProcessKey(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
             return;
         }
     }
-
-#if defined(ENABLE_RX_ONLY) && defined(ENABLE_FEAT_F4HWN_OVERLAY_APPS)
-    /* RxJa receive-only shortcut: PTT opens the overlay-app selector.
-     * Intercept the press before the normal PTT/TX dispatcher so this button
-     * can never request transmission. APP_MenuOpen waits for PTT release. */
-    if (Key == KEY_PTT && bKeyPressed && !bKeyHeld &&
-        gScreenToDisplay == DISPLAY_MAIN && gCurrentFunction != FUNCTION_TRANSMIT) {
-        gPttWasPressed  = false;
-        gPttWasReleased = false;
-        APP_MenuOpen(0xFFu);
-        gRequestDisplayScreen = DISPLAY_MAIN;
-        gUpdateDisplay = true;
-        goto Skip;
-    }
-#endif
 
     bool bFlag = false;
     if (Key == KEY_PTT) {

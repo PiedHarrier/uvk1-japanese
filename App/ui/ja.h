@@ -13,14 +13,15 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-// SPI region between the first 16 overlay-app slots (end 0x122000) and the voice
-// prompts (0x14C000), see the map in driver/mb_flash.h. Since F4HWN v6.3.0 the
-// app region is longer (48 slots; 64 since v7.0.0) and covers this region
-// (zero-based slots 16..36): safe only because RxJa builds no overlay loader,
-// see the #error in ja.c.
-// 0x0C0000..0x100000 is NOT free: it holds the multiboot config banks 1..4.
-#define JA_FLASH_BASE   0x122000u
-#define JA_FLASH_SIZE   0x02A000u
+// The resource image is one logical file stored in two SPI areas that the
+// overlay-app pool does not use (map in driver/mb_flash.h):
+//   offset 0x00000..0x21FFF -> 0x1DE000 (Sonic 4K reserve, to the end of flash)
+//   offset 0x22000..0x27FFF -> 0x182000 (gap below the APRS RX log)
+#define JA_PART1_BASE   0x1DE000u
+#define JA_PART1_SIZE   0x022000u
+#define JA_PART2_BASE   0x182000u
+#define JA_PART2_SIZE   0x006000u
+#define JA_FLASH_SIZE   (JA_PART1_SIZE + JA_PART2_SIZE)
 #define JA_LINE_HEIGHT  12
 #define JA_TEXT_MAX     48          // longest translated UI string in bytes, incl. NUL
 #define JA_VALUE_PITCH  14          // line pitch of multi-line menu values
@@ -30,6 +31,11 @@ bool    UI_JaReady(void);
 
 // forget the cached header, e.g. after the image was rewritten over UART
 void    UI_JaInvalidate(void);
+
+// read / write the image by logical offset; the caller checks
+// offset + len <= JA_FLASH_SIZE
+void    UI_JaRead(uint32_t offset, void *pData, uint32_t len);
+void    UI_JaWrite(uint32_t offset, const uint8_t *pData, uint32_t len);
 
 // Japanese UI text for an English UI string, looked up in the image's string
 // table. Returns pEnglish itself when there is no image or no translation.
