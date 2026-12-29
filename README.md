@@ -1,3 +1,11 @@
+F4HWN v8.0.0対応
+オーバレイアプリを使える様にした改造版です
+日本語データはsonic4kの予約領域へ移動
+PTTにスケルチ解除
+S1にオーバレイアプリ選択画面
+
+検証が不十分な部分もあるので自己責任での使用お願いします
+
 # Stats
 
 ![Alt](https://repobeats.axiom.co/api/embed/ecdd86aa536b716f088339a0c5ee734558f78c28.svg "Repobeats analytics image")
